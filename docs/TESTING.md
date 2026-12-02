@@ -1,60 +1,72 @@
-# Verification
+# 検証方法と結果
 
-`python3 scripts/verify.py` tests the running Gateway on loopback port 18000. It
-uses synthetic records and prints checks and statuses without bearer tokens.
-`--lifecycle` additionally updates the streamed authenticator code, checks a marker
-in upstream headers without a container restart, rolls back the baseline, restarts
-the DP, and stops/restarts this demo's Redis to check the outage path.
+`python3 scripts/verify.py`はloopbackの18000番で稼働するGatewayを検証する。
+合成レコードを使い、Bearerトークンを表示せず、検証名と状態だけを出力する。
+`--lifecycle`を付けると、配信済み認証ハンドラーを実際に更新し、DP無再起動で
+上流ヘッダーの識別子を確認する。基準定義へ復元後にDPを再起動し、
+このデモのRedisを停止・再開して障害経路も確認する。
 
-Results are written to ignored `.local/verification.json`. Review the sanitized
-result summary and exact versions here before calling the demo verified. Never
-commit raw snapshots, state, expanded environment, or credentials.
+結果はGit管理外の`.local/verification.json`へ出力する。
+検証済みと判断する前に、秘密値を除いた結果と具体版を確認する。
+未加工のスナップショット、state、展開済み環境変数、認証値はコミットしない。
 
-## Required cases
+## 必須の確認項目
 
-- Empty list is a JSON array; create/get/list/update/delete a synthetic token.
-- Missing/malformed/unknown bearer gives 401; invalid JSON/body/method gives the
-  documented 400/405; a deleted token gives 401.
-- Valid bearer forwards username/name/department/scope and hides Authorization.
-  Client-supplied identity headers are overwritten or cleared.
-- Redis outage returns 502, then recovery succeeds.
-- A handler revision reaches the DP with the same container ID/StartedAt; rollback
-  removes the revision marker. DP restart restores baseline behavior.
-- Same-state decK diff and Terraform plan show no remaining intended changes.
+- 空の一覧がJSON配列になる。合成トークンの作成・参照・一覧・更新・削除が成功する。
+- Bearerの欠落・形式不正・不明トークンは401、不正JSON・入力・未対応メソッドは
+  仕様どおり400または405になる。削除済みトークンは401になる。
+- 有効トークンでユーザー名・氏名・部署・権限を上流へ渡し、Authorizationを除去する。
+  クライアントが送った識別ヘッダーは上書きまたは除去される。
+- Redis停止中は502となり、復帰後に正常化する。
+- ハンドラー更新が、同じコンテナID・StartedAtのままDPへ届く。
+  基準版への復元で識別子が消え、DP再起動後も基準版で動作する。
+- 同じ定義のdecK diff・Terraform planに差分が残らない。
 
-Only the configured single worker and local DP are covered. Multi-node rollout,
-load, production security, another operating system, and arbitrary Lua dependencies
-are not covered. See `troubleshooting-log.md` for failures and fixes.
+対象は設定済みのローカルDP一台・一ワーカー。
+複数ノード、負荷、本番セキュリティ、別OS、任意のLua依存は未検証。
+失敗と対処は[対処記録](troubleshooting-log.md)を参照する。
 
-## Results
+## 結果と証跡
 
-The current deployment file is `deck/2-with-auth-plugin.yaml`. Verification reads
-that YAML using the pinned decK parser and restores the same YAML after lifecycle
-changes. Only temporary revision artifacts used by the test remain JSON.
+適用ファイルは`deck/2-with-auth-plugin.yaml`。検証でも固定版decKのパーサーで
+同じYAMLを読み、ライフサイクル検証後に同じYAMLへ復元する。
+検証中に使う一時的なコード更新ファイルだけはJSON形式とする。
+以下のJSONは過去実行の証跡なので、英語の検証識別子・キー・値・ハッシュを変更しない。
+日本語の説明は本書にまとめる。
 
-### YAML deployment path
+### 日本語化・旧資材整理後
 
-2026-12-02: **26/26 live checks passed again** after switching the deployment input
-to the existing decK YAML. See [the YAML-path result](verification/2026-12-02-yaml.json)
-for the exact run/time and deployment SHA-256. The YAML parsed to the same effective
-state as the previous deployment; inline schema/handler strings exactly matched
-their Lua sources. Repeated render was byte-identical. Offline and online validation
-passed, with a zero-change decK diff before the live run.
+2026-12-02、文書日本語化と旧方式専用ファイルの撤去後、**19/19項目が実地検証に合格**。
+[整理後の証跡](verification/2026-12-02-ja-cleanup.json)を参照。
+CP更新・コンテナ停止再起動を行わない通常検証で、CRUD・認証・負例・ヘッダー伝播を確認した。
+オンラインdecK検証は成功し、差分は作成・更新・削除とも0件。
+YAMLの実効設定、Lua全文、`plugins/`全体、過去の検証JSONは整理前と一致した。
+YAML再生成もバイト一致。Pythonの変更は説明文字列・コメントのみで、処理のASTは同一。
+今回、無再起動配信・障害復旧のライフサイクル検証は再実行していない。
+下記26項目の結果は、それぞれの過去実行の証跡として区別する。
 
-### Initial streaming implementation
+### YAMLからの配信
 
-2026-12-02: **26/26 live checks passed** in run
-`6d455726-89bd-424b-afe3-d243a45538aa` (14:02:49〜14:03:38 JST).
-See [the sanitized result](verification/2026-12-02.json). Standard-image handler
-absence was checked inside the DP. The same container ID and StartedAt were observed
-before/after the actual code revision and its rollback; StartedAt changed only for
-the intentional restart. Both Redis-outage checks returned 502 and then recovered.
+2026-12-02、既存decK YAMLを適用正本にした後も**26/26項目が実地検証に合格**。
+[YAML経路の証跡](verification/2026-12-02-yaml.json)に実行ID・時刻・適用ファイルの
+SHA-256を記録した。YAMLの実効設定は変更前と一致し、埋め込みLuaの全文も元ファイルと
+一致した。再生成のバイト一致、オフライン・オンライン検証、実地検証前の差分なしを確認した。
 
-Konnect accepted the original schemas and bundled requires under lax. The token
-handler needed the documented empty-array fix for unavailable setmetatable. Initial
-schema-name conflicts and failed/interrupted attempts are recorded in the log; this
-result is one completed run, not a sum of partial successes.
+### 初回のストリーム配信実装
 
-Terraform import and post-test plan showed no CP changes. The final same-state decK
-diff is checked separately. The baseline is restored and demo containers remain
-running for review. Human code review/merge and business acceptance remain pending.
+2026-12-02、実行`6d455726-89bd-424b-afe3-d243a45538aa`
+（14:02:49〜14:03:38 JST）で**26/26項目が実地検証に合格**。
+[初回の証跡](verification/2026-12-02.json)を参照。
+DP内部で標準イメージにローカルハンドラーが存在しないことを確認した。
+実コード更新・基準版への復元ではコンテナID・StartedAtが変わらず、
+意図した再起動の時だけStartedAtが変わった。
+Redis障害の二経路とも502となり、復帰した。
+
+Konnectは元スキーマと標準搭載モジュールのrequireをlax設定で受理した。
+トークンハンドラーはsetmetatableが使えないため、空配列の返却を小修正した。
+初回の同名スキーマ衝突・失敗・中断は対処記録に残し、部分成功を合算していない。
+
+Terraformのインポート後・検証後のplanはCP変更なし。
+最終decK diffも別途確認した。
+基準版へ復元済みで、デモはレビュー用に稼働を保持した。
+人間のコードレビュー・マージ・業務受入は未実施。

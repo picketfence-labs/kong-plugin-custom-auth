@@ -1,25 +1,28 @@
-# Build, operate, and stop
+# 構築・操作・停止手順
 
-Run commands from the repository root. Use the existing Konnect CP; do not create
-another CP with the same name.
+コマンドはリポジトリ直下で実行する。既存Konnect CPを使い、同名CPを新規作成しない。
 
-## Inputs and tools
+## 入力とツール
 
-- Kong Gateway Enterprise 3.16.0.4, decK 1.70.1, Terraform >=1.5 and official
-  kong/konnect 3.30.0. Python 3 standard library only for rendering and verification.
-- Export the existing KONNECT_TOKEN securely. No token values in CLI arguments.
-- .env: KONNECT_CP_ENDPOINT/KONNECT_TP_ENDPOINT are hostname-only; KONG_IMAGE pins
-  Gateway; REDIS_PASSWORD is required. Optional KONNECT_CP_NAME and
-  KONNECT_SERVER_URL select the same CP for decK. Default local ports are
-  18000/18443/18100. Process environment overrides .env.
-- Existing certs/tls.crt and tls.key connect this DP to the CP. Do not regenerate
-  credentials as part of ordinary setup.
+- Kong Gateway Enterprise 3.16.0.4、decK 1.70.1、Terraform 1.5以上2.0未満、
+  公式`kong/konnect`プロバイダー3.30.0を使う。実地検証のTerraformは1.15.1。
+  生成・検証スクリプトはPython 3の標準ライブラリーだけを使う。
+- 既存の秘密値供給方法で`KONNECT_TOKEN`を環境変数へ設定する。値を引数へ含めない。
+- `.env.example`を`.env`へコピーし、既存環境に合わせて入力する。
+  `KONNECT_CP_ENDPOINT`・`KONNECT_TP_ENDPOINT`はホスト名のみ。
+  `KONG_IMAGE`でGateway版を固定し、`REDIS_PASSWORD`を必ず設定する。
+  decKの`KONNECT_CP_NAME`・`KONNECT_SERVER_URL`は同じCP・リージョンを指定する。
+  ローカルの既定ポートは18000・18443・18100。
+  同名変数はプロセスの環境変数が`.env`より優先される。
+- 既存の`certs/tls.crt`・`certs/tls.key`でDPをCPへ接続する。
+  通常の構築で証明書・認証値を作り直さない。
 
-Install decK locally from the official v1.70.1 GitHub release, verify its SHA-256
-against that release's checksums.txt, then extract just `deck` to `.local/bin/deck`.
-Do not overwrite the global decK. Pin the release artifact for the host OS/CPU.
+[公式decK v1.70.1リリース](https://github.com/Kong/deck/releases/tag/v1.70.1)から
+ホストOS・CPUに合う配布物を取得する。同リリースの`checksums.txt`でSHA-256を照合し、
+`deck`だけを`.local/bin/deck`へ展開する。グローバルのdecKは上書きしない。
+このスクリプトはリポジトリ専用バイナリーを使う。
 
-## Adopt the platform
+## 既存CPをTerraform管理へ採用する
 
 ```sh
 terraform -chdir=infra/terraform init
@@ -29,22 +32,24 @@ terraform -chdir=infra/terraform init
 terraform -chdir=infra/terraform import konnect_gateway_control_plane.demo CONTROL_PLANE_ID
 ```
 
-Use the existing CP ID once, then check state and plan. The module protects the CP
-from destruction and contains no Gateway entity resources.
+`CONTROL_PLANE_ID`を既存CPのIDに置き換える。インポートは未管理の場合に一度だけ行い、
+すでにstateへ登録済みなら繰り返さない。モジュールはCPの削除を防止し、
+Gatewayエンティティを定義しない。
 
 ```sh
 terraform -chdir=infra/terraform plan
 ```
 
-Confirm the outputs match .env, the selected region, and CP name. Never commit the
-state. For a separate environment, explicitly select that CP and its state/inputs.
+出力が`.env`の接続先・リージョン・CP名と一致し、差分なしであることを確認する。
+stateはコミットしない。別環境を使う際は、そのCP・state・入力を明示的に選ぶ。
 
-## Stream the plugins
+## プラグインをストリーム配信する
 
-The deployment file is `deck/2-with-auth-plugin.yaml`. It contains `custom_plugins`
-with literal-block schema/handler Lua, and the Service/Route/instance configuration.
-Edit entity settings in this YAML. After editing Lua files under `plugins/`, refresh
-only the generated `custom_plugins` region:
+適用ファイルは`deck/2-with-auth-plugin.yaml`。
+`custom_plugins`にスキーマ・ハンドラーのLua全文、`services`配下に
+Service・Route・プラグインインスタンスの設定を保持する。
+エンティティ設定はこのYAMLで直接編集する。
+`plugins/`のLuaを変更した際は、次のコマンドで生成領域だけを更新する。
 
 ```sh
 python3 scripts/demo.py render
@@ -58,8 +63,8 @@ python3 scripts/demo.py deck validate
 python3 scripts/demo.py deck diff
 ```
 
-The dedicated CP's complete Gateway state is owned by this demo. Inspect all
-deletes and the target before applying; do not run this full sync on a shared CP.
+このデモは専用CPのGateway設定全体を管理する。
+同期前に対象とすべての削除差分を確認し、共有CPへ全体同期しない。
 
 ```sh
 python3 scripts/demo.py deck sync
@@ -73,25 +78,25 @@ docker compose up -d
 python3 scripts/verify.py
 ```
 
-Use `--lifecycle` only when authorized to update plugin code in the CP and restart
-this demo's DP/Redis. It restores the baseline definition in a finally block.
+CPへのコード更新と、このデモのDP・Redisの停止再開まで行う場合だけ、
+`--lifecycle`を指定する。検証終了時には`finally`処理で基準定義へ復元する。
 
 ```sh
 python3 scripts/verify.py --lifecycle
 ```
 
-Re-run the same decK diff and Terraform plan. Successful sync alone is not proof.
-The YAML embeds code/schema and Vault references, not secret values. The wrapper
-passes this exact YAML to decK; no generated JSON is required for deployment.
-You can also use the pinned decK directly, with the existing token only in env:
+同じdecK diffとTerraform planを再実行する。同期成功だけを検証完了にしない。
+YAMLにはコード・スキーマとVault参照を含め、秘密値は含めない。
+スクリプトはこのYAMLを直接decKへ渡すため、適用用JSONの生成は不要。
+固定版decKを直接使う場合も、認証値は既存の環境変数から渡す。
 
 ```sh
 DECK_KONNECT_TOKEN="$KONNECT_TOKEN" .local/bin/deck --analytics=false gateway diff deck/2-with-auth-plugin.yaml --include-plugin-definitions
 ```
 
-Use the same file and flag for `gateway sync` only after reviewing the preview.
+`gateway sync`も、差分確認後に同じファイル・フラグを使う。
 
-## Stop, restart, and reset
+## 停止・再開・初期化
 
 ```sh
 docker compose stop
@@ -101,14 +106,15 @@ docker compose stop
 docker compose up -d
 ```
 
-`docker compose down` removes this project's containers/network and retains Redis
-volume data. `down -v` also deletes the demo token data; use it only for an intended
-reset. Do not prune Docker globally. Stop does not delete the Konnect CP or entities.
+`docker compose down`はこのプロジェクトのコンテナ・ネットワークを除去し、
+Redisのvolumeデータを保持する。`down -v`はトークンデータも削除するため、
+意図して初期化する場合だけ使う。Docker全体のpruneは行わない。
+停止だけではKonnectのCP・エンティティは削除されない。
 
-For a remote cleanup, remove Plugin instances first, then streamed definitions;
-only then disable streaming on a DP. Preserve shared resources. The adopted CP is
-retained; its Terraform prevent_destroy guard is intentional. Restore matching
-schema/handler/config together from a reviewed baseline if a migration fails.
+リモートを整理する場合は、プラグインインスタンス、ストリーム配信定義の順に除去し、
+その後でDPのストリーム配信を無効にする。共有資源は除外する。
+採用済みCPは保持する。Terraformの`prevent_destroy`は意図した保護である。
+移行失敗時は、確認済みの基準版から対応するスキーマ・ハンドラー・設定をまとめて復元する。
 
-The token-management route is a demonstration API, exposed on local loopback. Add
-appropriate authorization before considering remote or production exposure.
+トークン管理APIはローカルloopback向けのデモ。
+外部公開や本番利用を検討する場合は、別途適切な管理認証が必要となる。

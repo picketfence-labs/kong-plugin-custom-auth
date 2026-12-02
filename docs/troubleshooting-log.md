@@ -1,35 +1,32 @@
-# Troubleshooting log
+# 問題と対処の記録
 
-- 2026-12-02: Initial investigation found local decK 1.53.1 below the streaming
-  tutorial's 1.70.1 prerequisite. Use a checksum-verified repo-local 1.70.1 binary;
-  leave the global installation unchanged.
-- 2026-12-02: Existing custom-auth CP and repo endpoint match. Reuse/import it;
-  no new cloud control plane is required. Existing local AI Gateway containers are
-  outside scope; use separate Compose resources and loopback ports.
-
-- 2026-12-02: First sync failed because schema-only registrations already used both
-  plugin names. No streamed definitions were created. The schema list API returned
-  an `items` collection, unlike core entities' `data`; the initial summary missed
-  those registrations. Preserve the raw private snapshot and migrate during a
-  maintenance window: stop demo DP, remove the two old instances, remove the old
-  schema-only registrations, then sync the streamed definitions and instances.
-  Restore the saved schema/instances if the new definitions cannot be loaded.
-- 2026-12-02: Imported provider state represents absent labels as null. Omit the
-  optional labels field to avoid a pointless empty-map CP update; do not hide drift
-  with ignore_changes.
-
-- 2026-12-02: Streamed definitions registered and reached the standard-image DP.
-  The first HTTP test failed with `attempt to call global setmetatable (a nil
-  value)` in token list handling. Replace the metatable-backed empty list with an
-  explicit JSON `[]` response and Content-Type, retaining ordinary array tables
-  for nonempty lists. Keep untrusted_lua=lax; do not enable unrestricted Lua.
-
-- 2026-12-02: A verification turn was interrupted during a CP code update.
-  Read back the CP and container/process state before retrying. The verifier now
-  establishes a marker-free baseline before measuring a code transition and writes
-  a running/failed receipt immediately, so an old pass cannot represent a new run.
-
-- 2026-12-02: User requested the existing deck/2-with-auth-plugin.yaml as the
-  streaming deployment file. It now embeds both definitions as YAML literal blocks;
-  render refreshes only the marked Lua section and preserves entity edits. The old
-  config/gateway.json input is removed. Verification reads YAML via decK's parser.
+- 2026-12-02: ローカルのdecK 1.53.1は、公式ストリーム配信手順の前提1.70.1に不足していた。
+  チェックサム照合済みの1.70.1をリポジトリ専用に配置し、グローバル版は変更しない。
+- 2026-12-02: 既存custom-auth CPとリポジトリの接続先が一致した。新規CPは作成せず、
+  再利用してTerraformへインポートした。別のローカルAI Gatewayは対象外とし、
+  専用Compose資源とloopbackポートを使う。
+- 2026-12-02: 初回同期で、両プラグイン名の旧スキーマ登録が衝突した。
+  ストリーム配信定義は作成されなかった。スキーマ一覧APIは通常エンティティの`data`と異なり
+  `items`を返すため、初回の集計で登録を見落とした。
+  未加工のスナップショットを非公開で保存し、専用DPを停止した保守時間内に、旧インスタンス2件、
+  旧スキーマ2件の順で除去してから配信定義・インスタンスを同期した。
+  読み込めない場合は保存済みスキーマ・インスタンスを復元する。この移行は実施済みで、再実行しない。
+- 2026-12-02: インポートしたプロバイダーのstateは未設定labelsをnullとして扱った。
+  不要な空マップ更新を避けるため任意のlabels指定を省略した。
+  `ignore_changes`で差分を隠さない。
+- 2026-12-02: 配信定義は標準イメージDPへ届いたが、初回HTTP検証のトークン一覧で
+  `attempt to call global setmetatable (a nil value)`が発生した。
+  空一覧はContent-Typeを指定したJSON文字列`[]`、非空一覧は通常の配列テーブルとして返し、
+  API契約を保持した。`untrusted_lua=lax`を維持し、無制限Luaへ拡張しない。
+- 2026-12-02: CPへのコード更新中に検証ターンが中断した。
+  再試行前にCP・コンテナ・プロセスの状態を読み戻した。
+  検証スクリプトは実更新の計測前に識別子のない基準版を確立し、実行開始時に
+  running/failedの証跡を作成する。過去の成功結果を新しい実行の成功として扱わない。
+- 2026-12-02: 利用者の指定で`deck/2-with-auth-plugin.yaml`を配信正本にした。
+  両定義をYAMLのリテラルブロックへ埋め込み、生成は区切りコメント内だけを更新する。
+  エンティティの手編集は保持し、旧`config/gateway.json`入力は撤去した。
+  検証のYAML読取にもdecKのパーサーを使う。
+- 2026-12-02: 利用者の指定で文書を日本語化し、旧カスタムイメージ用のDockerfile・
+  .dockerignoreと、旧deck/1-without-auth-plugin.yamlを削除した。
+  `plugins/`、証明書・秘密値・state、過去の検証証跡は保持した。
+  今回の配置整理に伴う追加のハーネス改善提案はなし。

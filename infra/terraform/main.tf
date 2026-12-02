@@ -8,7 +8,7 @@ terraform {
   }
 }
 
-# KONNECT_TOKEN or KONNECT_SPAT is supplied only through the environment.
+# KONNECT_TOKENまたはKONNECT_SPATは環境変数だけで供給する。
 provider "konnect" {
   server_url = var.konnect_server_url
 }

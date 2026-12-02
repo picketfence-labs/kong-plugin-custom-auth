@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live acceptance checks. --lifecycle mutates only this demo's CP and containers."""
+"""実地受入検証。--lifecycleはこのデモのCPとコンテナだけを変更する。"""
 import argparse
 from datetime import datetime, timezone
 import uuid
@@ -117,8 +117,8 @@ def main():
         check("identity and scope overwrite forged headers", all(headers.get("x-consumer-" + key) == record[field] for key, field in [("username", "user_name"), ("name", "name"), ("department", "department"), ("scope", "scope")]))
         check("upstream Authorization is removed", "authorization" not in headers)
         if args.lifecycle:
-            # A prior interrupted run may have left the revision in the CP.
-            # Establish the baseline before measuring a real code transition.
+            # 中断した実行の更新版がCPに残っている可能性がある。
+            # 実コードの変更を計測する前に、基準版を確立する。
             deck("sync", STATE)
             wait_for(lambda: (lambda response: response[0] == 200 and "x-streamed-revision" not in response[1])(echo_headers(token)))
             check("baseline has no revision marker", True)

@@ -1,6 +1,6 @@
-# API reference
+# API仕様
 
-The default routes are `/token` and `/echo`; adapt the examples below to port 18000.
+既定のRouteは`/token`と`/echo`。以下はローカルポート18000番の実行例。
 
 ## custom-auth-token プラグイン
 
@@ -11,16 +11,16 @@ The default routes are `/token` and `/echo`; adapt the examples below to port 18
 ソース: [plugins/custom-auth-token/kong/plugins/custom-auth-token/](../plugins/custom-auth-token/kong/plugins/custom-auth-token/)
 （`handler.lua` / `schema.lua`）
 
-### API
+### 操作一覧
 
 ルート例 `/token` にアタッチした場合（パス末尾セグメントを `<token>` として解釈）:
 
-| Method | パス | 動作 | 成功時 |
+| メソッド | パス | 動作 | 成功時 |
 | --- | --- | --- | --- |
 | GET | `/token` | 全件の `{ token, user_name }` 一覧 | 200 |
 | GET | `/token/<token>` | 該当レコードの詳細 | 200 / 無は 404 |
 | POST | `/token` | 新規作成（`token` を UUID 生成） | 201 |
-| PUT | `/token` | 更新（`token` は body 指定、未存在は 404） | 200 |
+| PUT | `/token` | 更新（`token`を本文またはパスで指定、未存在は404） | 200 |
 | DELETE | `/token/<token>` | 削除 | 204 |
 
 その他: 不正 JSON / バリデーション違反 = 400、未対応メソッド = 405、Redis 接続不可 = 502。
@@ -45,9 +45,13 @@ curl -s -X POST http://127.0.0.1:18000/token \
 # -> 201 {"token":"71b5e5f5-...","user_name":"tyamada","name":"Taroh Yamada","department":"sales-tokyo","scope":"inquiry application cancel order"}
 
 curl -s http://127.0.0.1:18000/token                       # 一覧
-curl -s http://127.0.0.1:18000/token/<token>               # 詳細
-curl -s -X PUT http://127.0.0.1:18000/token -d '{"token":"<token>", ...}'   # 更新
-curl -s -X DELETE http://127.0.0.1:18000/token/<token>     # 削除
+# 作成応答のtokenを設定する（値を履歴・ログへ残さないこと）
+read -r TOKEN
+curl -s "http://127.0.0.1:18000/token/$TOKEN"             # 詳細
+curl -s -X PUT "http://127.0.0.1:18000/token/$TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"user_name":"tyamada","name":"Taroh Yamada","department":"sales-tokyo","scope":"inquiry order"}'
+curl -s -X DELETE "http://127.0.0.1:18000/token/$TOKEN"   # 削除
 ```
 
 ### Redis データ構造
@@ -117,8 +121,9 @@ Redis 接続フィールド（`redis_host` / `redis_port` / `redis_password` / `
 ### リクエスト例
 
 ```bash
-# custom-auth-token で発行した token を使う
-curl -s http://127.0.0.1:18000/api/... -H "Authorization: Bearer <token>"
+# 削除前の発行済みトークンを入力する
+read -r TOKEN
+curl -s http://127.0.0.1:18000/echo -H "Authorization: Bearer $TOKEN"
 # 成功: upstream は X-Consumer-Username/Name/Department/Scope を受け取る
 # 失敗: 401 {"message":"invalid token"}
 ```

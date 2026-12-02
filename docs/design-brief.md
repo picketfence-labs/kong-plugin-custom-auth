@@ -1,69 +1,72 @@
-# Design brief
+# 設計書
 
-## Outcome and boundary
+## 目的と範囲
 
-Demonstrate Redis token CRUD and Bearer authentication using Konnect custom plugin
-streaming on Kong Gateway 3.16.0.4. The user authorized implementation and local live
-verification on 2026-12-02 and confirmed this repository is the entire environment.
-Issues [#1](https://github.com/picketfence-labs/kong-plugin-custom-auth/issues/1) and
-[#3](https://github.com/picketfence-labs/kong-plugin-custom-auth/issues/3) are the contract.
-No production or general-purpose OSS guarantee is intended.
+Kong Gateway 3.16.0.4でKonnectのCustom plugin streamingを使い、Redis上の
+トークンCRUDとBearer認証を実演する。2026-12-02に利用者が実装・この環境での実地検証を
+依頼し、このリポジトリが環境の全体であると確認した。
+作業契約は[親Issue #1](https://github.com/picketfence-labs/kong-plugin-custom-auth/issues/1)と
+[実装Issue #3](https://github.com/picketfence-labs/kong-plugin-custom-auth/issues/3)。
+本番運用・汎用OSSとしての保証は対象外。
 
-## Ownership and file map
+## 役割・配置・管理責務
 
-| Role/resource | Source / sole writer |
+| 役割・資源 | 正本・唯一の管理担当 |
 | --- | --- |
-| Human entry | README.md → docs/INSTRUCTIONS.md → docs/TESTING.md |
-| Agent entry and requirements | AGENTS.md → this brief → instructions/tests/log |
-| Lua code and schema | plugins/; repository author |
-| Gateway definitions/instances/Service/Route | deck/2-with-auth-plugin.yaml → decK; scripts/demo.py refreshes only its generated Lua block |
-| Konnect control plane | infra/terraform/ → official kong/konnect provider; existing CP imported |
-| DP/Redis/echo runtime | docker-compose.yml → Compose project kong-custom-auth-streaming |
-| CP/DP mTLS input | existing certs/tls.crt and tls.key, securely supplied by owner; not Terraform or decK |
-| Build/test output, snapshots and tool binary | .local/, ignored; never a source of configuration |
+| 利用者向け入口 | README.md → docs/INSTRUCTIONS.md → docs/TESTING.md |
+| エージェント向け入口・要件 | AGENTS.md → 本設計書 → 操作手順・検証・対処記録 |
+| Luaコード・スキーマ | plugins/。リポジトリの開発担当が編集 |
+| 配信定義・インスタンス・Service・Route | deck/2-with-auth-plugin.yaml → decK。scripts/demo.pyはLua生成領域だけを更新 |
+| Konnect CP | infra/terraform/ → 公式kong/konnectプロバイダー。既存CPをインポート |
+| DP・Redis・応答確認用サーバー | docker-compose.yml → Composeプロジェクトkong-custom-auth-streaming |
+| CP/DP間の相互TLS | 所有者が既存certs/tls.crt・tls.keyを安全に供給。Terraform・decKでは管理しない |
+| 検証出力・スナップショット・ツール | .local/。Git管理外で、設定の編集正本にはしない |
 
-The existing CP is `custom-auth`. TF manages its platform metadata only; decK
-owns `custom_plugins` (schema/handler) and `plugins` (instances/config). Do not upload
-a parallel schema through UI or define Gateway entities in Terraform.
+既存CP名は`custom-auth`。TerraformはCP自体の属性だけを管理し、decKが
+`custom_plugins`のスキーマ・ハンドラーと`plugins`のインスタンス・設定を管理する。
+UIからの並行スキーマ登録や、TerraformでのGatewayエンティティ重複定義は行わない。
 
-## Standard and exceptions
+## 標準と配置上の判断
 
-Standard: demo-repo/v0.1. Source policy: Labs Vault RULES “デモとArchifyの必須参照”,
-02-Areas/デモ環境リポジトリ標準.md, Demo Intake, common layout, recipe and reuse resources
-(2026-12-02 reading). This portable brief carries the necessary conditions without
-requiring Vault access. Recipe: Terraform + decK + local Compose DP.
+適用標準は`demo-repo/v0.1`。2026-12-02にLabs Vaultの現行RULES
+「デモとArchifyの必須参照」、`02-Areas/デモ環境リポジトリ標準.md`、Demo Intake、
+共通構成・文書規約、構成recipe、再利用カタログを参照した。
+Vaultへ接続できない環境でも必要条件が分かるよう、本設計書に要点を保持する。
+採用構成はTerraform＋decK＋ローカルCompose DP。
 
-Preserve the existing plugins/ Lua layout and the user's existing deck/ entry.
-deck/2-with-auth-plugin.yaml is the deployment file; its entity settings are edited
-directly, while its bounded custom_plugins block is generated from Lua. No parallel
-config/gateway.json source remains. Dockerfile and deck/1-without-auth-plugin.yaml
-are non-default legacy references. Terraform belongs in
-infra/terraform/. No UI, custom business API, labkit, or architecture diagram is
-needed. The echo image is a deterministic upstream fixture. No scaffold is added for
-unused frontend/BFF roles.
+既存の`plugins/`配置と`deck/`入口を維持する。
+適用ファイルは`deck/2-with-auth-plugin.yaml`一つで、エンティティ設定を直接編集し、
+区切りコメント内の`custom_plugins`だけをLuaから生成する。別のJSON設定正本は置かない。
+Terraformは`infra/terraform/`へ配置する。
+ストリーム配信に一本化したため、カスタムイメージ用Dockerfile・.dockerignoreと
+旧deck/1-without-auth-plugin.yamlは削除した。代替方式の実行資材は保持しない。
 
-## Runtime and secrets
+独自UI、独自業務API、labkit、構成図は対象なし。
+応答確認には既製のechoイメージを使い、未使用のフロントエンドやBFFは作成しない。
+今回の日本語化・整理では`plugins/`を変更しない。YAML内のLuaはその複製なので、
+元コードのコメントも含めて一致を維持する。検証結果JSONは実行時の証跡として保持する。
 
-The standard Gateway image has no local custom-auth code and KONG_PLUGINS=bundled.
-Enable custom_plugin_streaming_enabled and untrusted_lua=lax for Redis I/O. This
-dedicated demo DP has one Nginx worker. Loopback ports 18000/18443/18100 avoid the
-unrelated local AI Gateway. Redis has no host port.
+## 実行環境と秘密値
 
-Compose reads .env at repository root and passes only named inputs to containers.
-KONNECT_TOKEN stays in host environment for TF/decK. REDIS_PASSWORD is supplied to
-Redis and DP at runtime; Gateway config contains an env Vault reference. Browser
-code receives no secret. Do not print docker compose config or inspect all env.
+標準Gatewayイメージにはcustom-authのローカルコードを入れず、`KONG_PLUGINS=bundled`を使う。
+`custom_plugin_streaming_enabled`を有効にし、Redis I/Oのため`untrusted_lua=lax`を使う。
+専用DPのNginxワーカーは一つ。loopbackの18000・18443・18100番を使い、
+別のローカルAI Gatewayを変更しない。Redisのポートはホストへ公開しない。
 
-## Acceptance and rollback
+Composeはリポジトリ直下の`.env`を読み、指定された変数だけをコンテナへ渡す。
+`KONNECT_TOKEN`はホスト側でTerraform・decKへ渡す。
+`REDIS_PASSWORD`はRedis・DPへ渡し、Gateway設定には環境変数Vault参照を使う。
+ブラウザーへ秘密値を渡さず、展開済みCompose設定や全環境変数を表示しない。
 
-Validate the exact artifact, preview decK changes, then sync the dedicated CP.
-Verify CRUD, invalid/missing credentials, header spoof prevention, Redis outage,
-code update without DP restart, baseline rollback, and restart recovery. CP acceptance
-alone is insufficient. Preserve original snapshots privately before mutation.
-Terraform import/plan must show no CP change, and decK must converge independently.
-Leave the checked baseline available for the user, with stop/reset instructions.
+## 受入・復元
 
-No new cloud resources, authentication changes, public hosting, merge, or unrelated
-container changes are part of this implementation. Human reviews the PR and accepts
-the outcome. Local proof does not establish multi-node, multi-worker, or production
-compatibility.
+適用するファイルを検証し、decKの差分を確認してから専用CPへ同期する。
+CRUD、認証値の欠落・不正、ヘッダー偽装防止、Redis障害、DP無再起動のコード更新と
+元定義への復元、DP再起動後の復元を確認する。CPでの受理だけを成功にしない。
+変更前のスナップショットは非公開で保持する。
+Terraformのインポート・planでCP変更なし、decKでも独立して差分なしを確認する。
+検証済みの基準状態を利用者向けに保持し、停止・初期化手順を示す。
+
+新規クラウド資源、認証変更、一般公開、マージ、他のコンテナ変更は含まない。
+PRのレビュー・受入は人間が行う。一台・一ワーカーの実証から、複数ノード・
+複数ワーカー・本番互換性を保証しない。

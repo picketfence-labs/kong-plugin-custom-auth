@@ -2,8 +2,8 @@ _format_version: "3.0"
 _konnect:
   control_plane_name: custom-auth
 
-# Edit Service, Route and Plugin instance settings below directly in this file.
-# The custom_plugins block is refreshed from plugins/ by scripts/demo.py render.
+# Service・Route・プラグインインスタンスの設定は、このファイルで直接編集する。
+# custom_pluginsはplugins/を正本としてscripts/demo.py renderで更新する。
 # BEGIN GENERATED CUSTOM PLUGINS
 custom_plugins:
   - name: custom-auth-token

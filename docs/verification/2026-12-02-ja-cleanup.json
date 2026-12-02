@@ -1,0 +1,114 @@
+{
+  "run_id": "53013869-b197-4ccb-b2c5-dd0c23803b4f",
+  "started_at": "2026-12-02T09:35:37.511333+00:00",
+  "finished_at": "2026-12-02T09:35:38.156745+00:00",
+  "status": "passed",
+  "passed": true,
+  "scope": "one local DP, one worker",
+  "lifecycle": false,
+  "checks": [
+    {
+      "check": "runtime is Gateway Enterprise 3.16.0.4",
+      "passed": true
+    },
+    {
+      "check": "standard image has no local custom-auth handler files",
+      "passed": true
+    },
+    {
+      "check": "token list is a JSON array",
+      "passed": true
+    },
+    {
+      "check": "missing bearer is 401",
+      "passed": true
+    },
+    {
+      "check": "malformed bearer is 401",
+      "passed": true
+    },
+    {
+      "check": "unknown token is 401",
+      "passed": true
+    },
+    {
+      "check": "invalid JSON is 400",
+      "passed": true
+    },
+    {
+      "check": "invalid record is 400",
+      "passed": true
+    },
+    {
+      "check": "unsupported method is 405",
+      "passed": true
+    },
+    {
+      "check": "create token is 201",
+      "passed": true
+    },
+    {
+      "check": "read token",
+      "passed": true
+    },
+    {
+      "check": "created token appears in list",
+      "passed": true
+    },
+    {
+      "check": "update token",
+      "passed": true
+    },
+    {
+      "check": "valid token is 200",
+      "passed": true
+    },
+    {
+      "check": "identity and scope overwrite forged headers",
+      "passed": true
+    },
+    {
+      "check": "upstream Authorization is removed",
+      "passed": true
+    },
+    {
+      "check": "delete token is 204",
+      "passed": true
+    },
+    {
+      "check": "deleted record is 404",
+      "passed": true
+    },
+    {
+      "check": "deleted token is 401",
+      "passed": true
+    }
+  ],
+  "versions": {
+    "gateway": "Kong Enterprise 3.16.0.4",
+    "deck": "1.70.1"
+  },
+  "deployment": {
+    "file": "deck/2-with-auth-plugin.yaml",
+    "sha256": "343bd95d270312e594296a0602f093415b356843681d42d2cb11fd899f1fb2c1"
+  },
+  "static_checks": {
+    "effective_state_matches_previous": true,
+    "inline_lua_matches_source": true,
+    "plugins_unchanged": true,
+    "historical_receipts_unchanged": true,
+    "render_byte_identical": true,
+    "python_ast_unchanged_except_docstrings": true,
+    "relative_links_missing": 0,
+    "markdown_image_files_checked": 8,
+    "demo_delivery": "pass"
+  },
+  "online_checks": {
+    "deck_validate": "passed",
+    "deck_diff": {
+      "created": 0,
+      "updated": 0,
+      "deleted": 0
+    }
+  }
+}

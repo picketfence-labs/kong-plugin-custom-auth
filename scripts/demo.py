@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Refresh inline Lua in the decK YAML and invoke decK with environment credentials."""
+"""decK YAML内のLuaを更新し、環境変数の認証値でdecKを実行する。"""
 import argparse
 import hashlib
 import json
@@ -41,7 +41,7 @@ def deck_env():
 
 
 def load_state(path=STATE):
-    """Use decK's YAML/JSON reader rather than adding a second YAML dependency."""
+    """追加のYAML依存を入れず、decKのYAML/JSONパーサーを使う。"""
     binary = ROOT / ".local/bin/deck"
     if not binary.exists():
         raise SystemExit("Install the pinned decK version from docs/INSTRUCTIONS.md")
@@ -53,7 +53,7 @@ def load_state(path=STATE):
 
 
 def render():
-    """Replace only the generated custom_plugins block; preserve entity settings."""
+    """custom_pluginsの生成領域だけを置換し、エンティティ設定を保持する。"""
     content = STATE.read_text()
     if content.count(BEGIN) != 1 or content.count(END) != 1:
         raise SystemExit("Expected one bounded custom_plugins block in the decK YAML")
@@ -96,8 +96,8 @@ def deck(command, state=STATE, extra=()):
             output = output.replace(env[key], "[redacted]")
     output = re.sub(r'("[^"\n]*(?:password|secret|token)"\s*:\s*")([^"\n]+)(")', r'\1[redacted]\3', output)
     output = re.sub(r'^([+\-]?\s*"(?:handler|schema)"\s*:).*$', r'\1 "[Lua source; review repository diff]"', output, flags=re.M)
-    # decK renders Lua strings over many lines. Keep action/summary output while
-    # reviewers inspect actual Lua changes in the repository diff.
+    # decKはLuaを複数行で表示するため、操作・要約だけを表示する。
+    # Luaの実変更はリポジトリの差分で確認する。
     visible, in_definition = [], False
     for line in output.splitlines():
         if line.startswith(("creating ", "updating ", "deleting ", "Summary:", "Error:")):
