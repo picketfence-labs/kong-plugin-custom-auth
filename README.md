@@ -16,6 +16,10 @@ Gateway **3.16.0.4**、decK **1.70.1**、Terraform **1.15.1**とKonnect provider
 
 ## 最短の操作
 
+配信定義は[deck/2-with-auth-plugin.yaml](deck/2-with-auth-plugin.yaml)にあります。
+`custom_plugins`にschema/handlerのLua全文、`services`にRoute/instance設定を保持します。
+Luaは`plugins/`で編集し、renderはYAMLの生成領域だけを更新します。
+
 先に[構築・再開・終了手順](docs/INSTRUCTIONS.md)で既存CPの採用、既存証明書、
 秘密値の供給、repo専用の固定decKを準備します。以下はrepo rootで実行します。
 
@@ -55,13 +59,13 @@ http://127.0.0.1:18000/token と http://127.0.0.1:18000/echo です。
 | 役割 | 編集正本と唯一writer |
 | --- | --- |
 | Lua code/schema | 既存の`plugins/` |
-| 定義・Plugin instance・Service・Route | `config/gateway.json`＋Lua → `scripts/demo.py` → `.local/kong.json` → decK |
+| 定義・Plugin instance・Service・Route | `deck/2-with-auth-plugin.yaml` → decK。Lua変更時はrenderでcustom_pluginsだけ更新 |
 | Konnect CP | `infra/terraform/`、既存CPをimportしてTerraform管理 |
 | local DP/Redis/既製echo fixture | `docker-compose.yml`、Compose project `kong-custom-auth-streaming` |
 | 証明書/秘密/生成物 | `certs/`、`.env`、`.local/`、Terraform state、Git管理外 |
 
 TerraformにGateway entitiesを重複定義せず、旧schema-onlyのUI登録も並行しません。
-`Dockerfile`と`deck/`は旧方式の参照用として保持し、既定のstreaming手順では使いません。
+`deck/2-with-auth-plugin.yaml`がstreamingを含む適用ファイルです。`Dockerfile`と`deck/1-without-auth-plugin.yaml`は旧方式の参照用です。
 
 - [構築・操作・停止・reset](docs/INSTRUCTIONS.md)
 - [検証結果と未確認範囲](docs/TESTING.md)

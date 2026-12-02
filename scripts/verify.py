@@ -11,7 +11,7 @@ import time
 import urllib.error
 import urllib.request
 
-from demo import ROOT, STATE, deck, settings
+from demo import ROOT, STATE, deck, settings, load_state
 
 checks = []
 observed = {}
@@ -85,7 +85,7 @@ def main():
     output = ROOT / ".local/verification.json"
     output.write_text(json.dumps({"run_id": run_id, "started_at": started_at, "status": "running", "passed": False}))
     output.chmod(0o600)
-    baseline = json.loads(STATE.read_text())
+    baseline = load_state()
     revised = ROOT / ".local/kong-revision.json"
     record = {"user_name": "stream_demo", "name": "Demo User", "department": "demo", "scope": "inquiry order"}
     try:

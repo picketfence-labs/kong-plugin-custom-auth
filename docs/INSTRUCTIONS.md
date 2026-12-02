@@ -41,6 +41,11 @@ state. For a separate environment, explicitly select that CP and its state/input
 
 ## Stream the plugins
 
+The deployment file is `deck/2-with-auth-plugin.yaml`. It contains `custom_plugins`
+with literal-block schema/handler Lua, and the Service/Route/instance configuration.
+Edit entity settings in this YAML. After editing Lua files under `plugins/`, refresh
+only the generated `custom_plugins` region:
+
 ```sh
 python3 scripts/demo.py render
 ```
@@ -76,7 +81,15 @@ python3 scripts/verify.py --lifecycle
 ```
 
 Re-run the same decK diff and Terraform plan. Successful sync alone is not proof.
-The rendered JSON embeds code/schema and Vault references, not secret values.
+The YAML embeds code/schema and Vault references, not secret values. The wrapper
+passes this exact YAML to decK; no generated JSON is required for deployment.
+You can also use the pinned decK directly, with the existing token only in env:
+
+```sh
+DECK_KONNECT_TOKEN="$KONNECT_TOKEN" .local/bin/deck --analytics=false gateway diff deck/2-with-auth-plugin.yaml --include-plugin-definitions
+```
+
+Use the same file and flag for `gateway sync` only after reviewing the preview.
 
 ## Stop, restart, and reset
 

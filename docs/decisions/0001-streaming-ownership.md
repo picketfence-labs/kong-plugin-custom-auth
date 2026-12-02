@@ -6,7 +6,7 @@
 
 既存custom-auth CPをTerraformへimportし、CP metadataだけを管理する。
 decKがcustom_pluginsのhandler/schemaと、Plugin instance・Service・Routeを所有する。
-Luaを編集正本とし、生成JSONを二重編集しない。標準Gateway 3.16.0.4 imageへCPから
+Luaを編集正本とし、deck/2-with-auth-plugin.yamlのcustom_plugins生成領域だけを更新する。Service/Route/instance設定は同じYAMLで直接編集する。標準Gateway 3.16.0.4 imageへCPから
 コードを配信する。Redis I/Oのため専用DPでlaxを使い、unrestricted Luaには広げない。
 
 既存CPはrepoのendpointと一致し、本人もrepo外に稼働実体がないと確認した。
@@ -26,3 +26,10 @@ custom image方式はlegacy参照として保持する。独自moduleやfilesyst
 再評価するが、今回の四Luaはsetmetatableの小修正でstreamingに適合した。
 一台・一workerの実証であり、複数DPのrolling移行、schema互換変更、production負荷は未検証。
 一般的なschema変更は新versionを用意し、instance移行と旧version除去をmaintenance中に行う。
+
+## YAML適用ファイルへの更新
+
+2026-12-02、本人の指定で既存deck/2-with-auth-plugin.yamlをstreaming定義込みへ更新。
+config/gateway.jsonと.local/kong.jsonを使う二段階の経路を廃止し、decKはこのYAMLを
+直接読む。Luaの既存配置は保持し、renderは明示marker内だけを更新する。YAML読取は
+固定decKのfile mergeを利用するため、Pythonの追加YAML依存は不要。

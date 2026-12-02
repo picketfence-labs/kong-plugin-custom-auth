@@ -5,7 +5,9 @@ This repository uses demo-repo/v0.1. Keep the role-to-path/writer map in the bri
 aligned with actual files. Do not introduce a second writer for the same resource.
 
 - Lua source: `plugins/<name>/kong/plugins/<name>/`. Render with
-  `python3 scripts/demo.py render`; never hand-edit the generated `.local/kong.json`.
+  `python3 scripts/demo.py render` to refresh only the bounded `custom_plugins`
+  block in `deck/2-with-auth-plugin.yaml`. Edit Service/Route/instance settings in
+  that YAML directly; do not hand-edit its generated Lua block.
 - Terraform owns the Konnect CP only, in `infra/terraform/`. Import the existing CP;
   do not recreate it. decK owns streamed definitions and all Gateway entities.
 - `python3 scripts/demo.py deck validate` and `diff` precede `sync`. Inspect the

@@ -28,3 +28,8 @@
   Read back the CP and container/process state before retrying. The verifier now
   establishes a marker-free baseline before measuring a code transition and writes
   a running/failed receipt immediately, so an old pass cannot represent a new run.
+
+- 2026-12-02: User requested the existing deck/2-with-auth-plugin.yaml as the
+  streaming deployment file. It now embeds both definitions as YAML literal blocks;
+  render refreshes only the marked Lua section and preserves entity edits. The old
+  config/gateway.json input is removed. Verification reads YAML via decK's parser.

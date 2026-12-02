@@ -16,7 +16,7 @@ No production or general-purpose OSS guarantee is intended.
 | Human entry | README.md → docs/INSTRUCTIONS.md → docs/TESTING.md |
 | Agent entry and requirements | AGENTS.md → this brief → instructions/tests/log |
 | Lua code and schema | plugins/; repository author |
-| Gateway definitions/instances/Service/Route | config/gateway.json + Lua → scripts/demo.py → .local/kong.json → decK |
+| Gateway definitions/instances/Service/Route | deck/2-with-auth-plugin.yaml → decK; scripts/demo.py refreshes only its generated Lua block |
 | Konnect control plane | infra/terraform/ → official kong/konnect provider; existing CP imported |
 | DP/Redis/echo runtime | docker-compose.yml → Compose project kong-custom-auth-streaming |
 | CP/DP mTLS input | existing certs/tls.crt and tls.key, securely supplied by owner; not Terraform or decK |
@@ -33,8 +33,11 @@ Standard: demo-repo/v0.1. Source policy: Labs Vault RULES “デモとArchifyの
 (2026-12-02 reading). This portable brief carries the necessary conditions without
 requiring Vault access. Recipe: Terraform + decK + local Compose DP.
 
-Preserve the existing plugins/ Lua layout. Keep legacy Dockerfile and deck/ examples
-as non-default references; they are not the streaming writer. Terraform belongs in
+Preserve the existing plugins/ Lua layout and the user's existing deck/ entry.
+deck/2-with-auth-plugin.yaml is the deployment file; its entity settings are edited
+directly, while its bounded custom_plugins block is generated from Lua. No parallel
+config/gateway.json source remains. Dockerfile and deck/1-without-auth-plugin.yaml
+are non-default legacy references. Terraform belongs in
 infra/terraform/. No UI, custom business API, labkit, or architecture diagram is
 needed. The echo image is a deterministic upstream fixture. No scaffold is added for
 unused frontend/BFF roles.

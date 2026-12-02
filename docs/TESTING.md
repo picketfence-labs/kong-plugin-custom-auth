@@ -28,6 +28,21 @@ are not covered. See `troubleshooting-log.md` for failures and fixes.
 
 ## Results
 
+The current deployment file is `deck/2-with-auth-plugin.yaml`. Verification reads
+that YAML using the pinned decK parser and restores the same YAML after lifecycle
+changes. Only temporary revision artifacts used by the test remain JSON.
+
+### YAML deployment path
+
+2026-12-02: **26/26 live checks passed again** after switching the deployment input
+to the existing decK YAML. See [the YAML-path result](verification/2026-12-02-yaml.json)
+for the exact run/time and deployment SHA-256. The YAML parsed to the same effective
+state as the previous deployment; inline schema/handler strings exactly matched
+their Lua sources. Repeated render was byte-identical. Offline and online validation
+passed, with a zero-change decK diff before the live run.
+
+### Initial streaming implementation
+
 2026-12-02: **26/26 live checks passed** in run
 `6d455726-89bd-424b-afe3-d243a45538aa` (14:02:49〜14:03:38 JST).
 See [the sanitized result](verification/2026-12-02.json). Standard-image handler

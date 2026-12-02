@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render streamed definitions and call decK with secrets only in its environment."""
+"""Refresh inline Lua in the decK YAML and invoke decK with environment credentials."""
 import argparse
 import hashlib
 import json
@@ -11,7 +11,9 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGINS = ("custom-auth-token", "custom-auth-authenticator")
-STATE = ROOT / ".local/kong.json"
+STATE = ROOT / "deck/2-with-auth-plugin.yaml"
+BEGIN = "# BEGIN GENERATED CUSTOM PLUGINS"
+END = "# END GENERATED CUSTOM PLUGINS"
 
 
 def settings():
@@ -38,25 +40,42 @@ def deck_env():
     return env
 
 
-def render(output=STATE):
-    data = json.loads((ROOT / "config/gateway.json").read_text())
-    definitions, manifest = [], {}
+def load_state(path=STATE):
+    """Use decK's YAML/JSON reader rather than adding a second YAML dependency."""
+    binary = ROOT / ".local/bin/deck"
+    if not binary.exists():
+        raise SystemExit("Install the pinned decK version from docs/INSTRUCTIONS.md")
+    result = subprocess.run(
+        [str(binary), "--analytics=false", "file", "merge", "--format", "json", str(path)],
+        cwd=ROOT, capture_output=True, text=True, check=True,
+    )
+    return json.loads(result.stdout)
+
+
+def render():
+    """Replace only the generated custom_plugins block; preserve entity settings."""
+    content = STATE.read_text()
+    if content.count(BEGIN) != 1 or content.count(END) != 1:
+        raise SystemExit("Expected one bounded custom_plugins block in the decK YAML")
+    prefix, remainder = content.split(BEGIN, 1)
+    _, suffix = remainder.split(END, 1)
+    block, manifest = ["custom_plugins:"], {}
     for name in PLUGINS:
         directory = ROOT / "plugins" / name / "kong/plugins" / name
-        definition = {"name": name}
+        block.append(f"  - name: {name}")
         for field, filename in (("schema", "schema.lua"), ("handler", "handler.lua")):
             source = directory / filename
-            definition[field] = source.read_text()
+            text = source.read_text()
+            style = "|+" if text.endswith("\n\n") else ("|" if text.endswith("\n") else "|-")
+            block.append(f"    {field}: {style}")
+            block.extend("      " + line if line else "" for line in text.splitlines())
             manifest[str(source.relative_to(ROOT))] = hashlib.sha256(source.read_bytes()).hexdigest()
-        definitions.append(definition)
-    data["custom_plugins"] = definitions
-    output.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    output.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
-    output.chmod(0o600)
-    manifest_path = output.with_suffix(".manifest.json")
+    STATE.write_text(prefix + BEGIN + "\n" + "\n".join(block) + "\n" + END + suffix)
+    manifest_path = ROOT / ".local/kong.manifest.json"
+    manifest_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
-    print(f"Rendered {len(definitions)} definitions: {output.relative_to(ROOT)}")
-    return data
+    manifest_path.chmod(0o600)
+    print(f"Refreshed {len(PLUGINS)} definitions: {STATE.relative_to(ROOT)}")
 
 
 def deck(command, state=STATE, extra=()):
