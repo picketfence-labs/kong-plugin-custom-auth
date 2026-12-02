@@ -26,6 +26,14 @@
 複数ノード、負荷、本番セキュリティ、別OS、任意のLua依存は未検証。
 失敗と対処は[対処記録](troubleshooting-log.md)を参照する。
 
+## 比較デモ用YAMLの確認
+
+`deck/1-without-auth-plugin.yaml`は認証なし、`deck/2-with-auth-plugin.yaml`は認証ありの代替状態。
+2026-12-02の復元時に、1に配信定義・インスタンスがなく、両者のService・Route・上流設定が一致することを固定decKのパーサーで確認した。
+両YAMLのオフライン検証と、1のオンライン検証に成功した。2のファイル内容は変更していない。
+今回の復元ではCP同期・runtime起動・2段階切替のHTTP実演は行っていない。
+実演時の操作と期待結果は[切替手順](INSTRUCTIONS.md#認証なしから認証ありへ切り替える)を参照する。
+
 ## 結果と証跡
 
 適用ファイルは`deck/2-with-auth-plugin.yaml`。検証でも固定版decKのパーサーで

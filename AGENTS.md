@@ -20,3 +20,8 @@
   人間のレビュー・マージ・受入が必要。自動マージ・公開は行わない。
 - 失敗と回避策を`docs/troubleshooting-log.md`へ記録し、検証証跡は`docs/TESTING.md`から
   参照する。具体版と未確認範囲を明記する。
+
+- 比較デモは`deck/1-without-auth-plugin.yaml`（認証なし）を先に適用し、
+  `deck/2-with-auth-plugin.yaml`（配信・認証あり）へ切り替える。2つを併合・同時適用しない。
+  `python3 scripts/demo.py deck <操作> --state <YAMLパス>`で選択する。検証スクリプトは認証あり状態を対象とする。
+- `certs/`はKonnect CP接続の相互TLS用なので、ストリーム配信化を理由に削除しない。

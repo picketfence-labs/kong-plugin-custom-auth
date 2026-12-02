@@ -14,8 +14,9 @@
   decKの`KONNECT_CP_NAME`・`KONNECT_SERVER_URL`は同じCP・リージョンを指定する。
   ローカルの既定ポートは18000・18443・18100。
   同名変数はプロセスの環境変数が`.env`より優先される。
-- 既存の`certs/tls.crt`・`certs/tls.key`でDPをCPへ接続する。
-  通常の構築で証明書・認証値を作り直さない。
+- 既存の`certs/tls.crt`・`certs/tls.key`でDPをCPへ相互TLS接続する。
+  Composeが`certs/`を読み取り専用でマウントし、`KONG_CLUSTER_CERT`・`KONG_CLUSTER_CERT_KEY`から参照する。
+  ストリーム配信でもこの接続は必要。通常の構築で削除・再発行せず、秘密鍵をコミットしない。
 
 [公式decK v1.70.1リリース](https://github.com/Kong/deck/releases/tag/v1.70.1)から
 ホストOS・CPUに合う配布物を取得する。同リリースの`checksums.txt`でSHA-256を照合し、
@@ -42,6 +43,47 @@ terraform -chdir=infra/terraform plan
 
 出力が`.env`の接続先・リージョン・CP名と一致し、差分なしであることを確認する。
 stateはコミットしない。別環境を使う際は、そのCP・state・入力を明示的に選ぶ。
+
+## 認証なしから認証ありへ切り替える
+
+前提のCP・証明書・ツールを準備したら、同じ専用CPで段階ごとにYAMLを切り替える。
+2ファイルは併合・同時適用しない。どちらもCP全体の状態を表すため、対象と削除差分を確認する。
+
+### 第1段階: 認証なし
+
+```sh
+python3 scripts/demo.py deck validate --state deck/1-without-auth-plugin.yaml
+```
+
+```sh
+python3 scripts/demo.py deck diff --state deck/1-without-auth-plugin.yaml
+```
+
+認証あり状態から戻す場合、インスタンス2件と配信定義2件の削除が意図した差分となる。
+Service・Route・接続先は変えない。確認後に同期する。
+
+```sh
+python3 scripts/demo.py deck sync --state deck/1-without-auth-plugin.yaml
+```
+
+```sh
+docker compose up -d
+```
+
+```sh
+curl -i http://127.0.0.1:18000/echo
+```
+
+Bearerなしで200となり、echoの応答を確認する。`/token`も上流へ転送され、トークン管理APIにはならない。
+同じ`--state`を指定したdiffで差分0を確認する。`scripts/verify.py`は第2段階用なので、この段階では使わない。
+
+### 第2段階: 配信定義と認証を追加
+
+続く「プラグインをストリーム配信する」のvalidate・diff・syncを実行する。
+`--state`を省略した既定ファイルは`deck/2-with-auth-plugin.yaml`。
+配信定義2件・インスタンス2件の追加を確認し、同期後に同じBearerなしの`/echo`が401になることを示す。
+`/token`はトークン管理APIとなり、そこで発行したBearerを使うと`/echo`が200になる。
+最後に`python3 scripts/verify.py`と同じYAMLのdiffで確認する。
 
 ## プラグインをストリーム配信する
 

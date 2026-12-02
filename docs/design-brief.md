@@ -16,7 +16,7 @@ Kong Gateway 3.16.0.4でKonnectのCustom plugin streamingを使い、Redis上の
 | 利用者向け入口 | README.md → docs/INSTRUCTIONS.md → docs/TESTING.md |
 | エージェント向け入口・要件 | AGENTS.md → 本設計書 → 操作手順・検証・対処記録 |
 | Luaコード・スキーマ | plugins/。リポジトリの開発担当が編集 |
-| 配信定義・インスタンス・Service・Route | deck/2-with-auth-plugin.yaml → decK。scripts/demo.pyはLua生成領域だけを更新 |
+| Gateway比較デモの状態 | deck/1-without-auth-plugin.yaml（認証なし）とdeck/2-with-auth-plugin.yaml（配信・認証あり）をdecKで切替。scripts/demo.pyは2のLua生成領域だけを更新 |
 | Konnect CP | infra/terraform/ → 公式kong/konnectプロバイダー。既存CPをインポート |
 | DP・Redis・応答確認用サーバー | docker-compose.yml → Composeプロジェクトkong-custom-auth-streaming |
 | CP/DP間の相互TLS | 所有者が既存certs/tls.crt・tls.keyを安全に供給。Terraform・decKでは管理しない |
@@ -35,11 +35,12 @@ Vaultへ接続できない環境でも必要条件が分かるよう、本設計
 採用構成はTerraform＋decK＋ローカルCompose DP。
 
 既存の`plugins/`配置と`deck/`入口を維持する。
-適用ファイルは`deck/2-with-auth-plugin.yaml`一つで、エンティティ設定を直接編集し、
-区切りコメント内の`custom_plugins`だけをLuaから生成する。別のJSON設定正本は置かない。
+認証なしの`deck/1-without-auth-plugin.yaml`を先に適用し、`deck/2-with-auth-plugin.yaml`へ切り替えて認証追加の差を示す。
+2ファイルは同じCPの代替状態で、同時適用しない。Service・Route・ローカルechoの設定を揃え、1には配信定義・インスタンスを含めない。
+2はエンティティ設定を直接編集し、区切りコメント内の`custom_plugins`だけをLuaから生成する。別のJSON設定正本は置かない。
 Terraformは`infra/terraform/`へ配置する。
-ストリーム配信に一本化したため、カスタムイメージ用Dockerfile・.dockerignoreと
-旧deck/1-without-auth-plugin.yamlは削除した。代替方式の実行資材は保持しない。
+カスタムイメージ用Dockerfile・.dockerignoreは削除済み。
+利用者の追加指示でdeck/1-without-auth-plugin.yamlは認証なし比較用として復元した。カスタムイメージ方式の資材ではない。
 
 独自UI、独自業務API、labkit、構成図は対象なし。
 応答確認には既製のechoイメージを使い、未使用のフロントエンドやBFFは作成しない。

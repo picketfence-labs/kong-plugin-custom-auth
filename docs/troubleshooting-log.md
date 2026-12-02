@@ -30,3 +30,7 @@
   .dockerignoreと、旧deck/1-without-auth-plugin.yamlを削除した。
   `plugins/`、証明書・秘密値・state、過去の検証証跡は保持した。
   今回の配置整理に伴う追加のハーネス改善提案はなし。
+
+- 2026-12-02: 利用者から、認証なし→認証ありを比較するためdeck/1-without-auth-plugin.yamlの復元を指示された。
+  「旧方式の不要資材」として削除した判断を訂正し、現行のローカルecho・Service・Routeに揃えて復元した。
+  配信定義・インスタンスを含めず、同じCPの状態を2ファイルで順に切り替える。certs/はCP接続用として引き続き必要。

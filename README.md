@@ -16,7 +16,13 @@ Gateway **3.16.0.4**、decK **1.70.1**、Terraform **1.15.1**とKonnectプロバ
 
 ## 最短の操作
 
-配信定義は[deck/2-with-auth-plugin.yaml](deck/2-with-auth-plugin.yaml)にあります。
+デモは次の2段階で、同じService・Routeに認証を追加する差を見せます。
+
+1. [deck/1-without-auth-plugin.yaml](deck/1-without-auth-plugin.yaml): 認証なし。`/echo`・`/token`とも上流へ転送します。
+2. [deck/2-with-auth-plugin.yaml](deck/2-with-auth-plugin.yaml): Lua配信定義とプラグインを追加。`/echo`を保護し、`/token`をトークン管理APIにします。
+
+各段階のYAMLは同じCP全体の切替用です。2つを同時適用せず、[比較デモ手順](docs/INSTRUCTIONS.md#認証なしから認証ありへ切り替える)の順で使います。
+以下の最短操作は認証ありの第2段階です。配信定義は`deck/2-with-auth-plugin.yaml`にあります。
 `custom_plugins`にスキーマ・ハンドラーのLua全文、`services`にRoute・プラグインインスタンスの設定を保持します。
 Luaは`plugins/`で編集し、renderコマンドはYAMLの生成領域だけを更新します。
 
@@ -65,8 +71,10 @@ http://127.0.0.1:18000/token と http://127.0.0.1:18000/echo です。
 | 証明書/秘密/生成物 | `certs/`、`.env`、`.local/`、Terraformの状態、Git管理外 |
 
 TerraformにGatewayエンティティを重複定義せず、UIでのスキーマ単独登録も並行しません。
-`deck/2-with-auth-plugin.yaml`が配信定義を含む唯一の適用ファイルです。
-旧カスタムイメージ用のビルド資材と旧YAML例は撤去しました。
+`deck/1-without-auth-plugin.yaml`は認証なし比較用、`deck/2-with-auth-plugin.yaml`は配信定義を含む認証あり状態です。
+カスタムイメージ用のビルド資材は撤去済みです。
+`certs/tls.crt`・`certs/tls.key`はDPからKonnectへの相互TLS接続に必要なので保持します。
+プラグインのローカルインストール用ファイルではありません。
 
 - [構築・操作・停止・初期化](docs/INSTRUCTIONS.md)
 - [検証結果と未確認範囲](docs/TESTING.md)
