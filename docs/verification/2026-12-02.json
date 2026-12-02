@@ -1,0 +1,133 @@
+{
+  "run_id": "6d455726-89bd-424b-afe3-d243a45538aa",
+  "started_at": "2026-12-02T05:02:49.083483+00:00",
+  "finished_at": "2026-12-02T05:03:38.690075+00:00",
+  "status": "passed",
+  "passed": true,
+  "scope": "one local DP, one worker",
+  "checks": [
+    {
+      "check": "runtime is Gateway Enterprise 3.16.0.4",
+      "passed": true
+    },
+    {
+      "check": "standard image has no local custom-auth handler files",
+      "passed": true
+    },
+    {
+      "check": "token list is a JSON array",
+      "passed": true
+    },
+    {
+      "check": "missing bearer is 401",
+      "passed": true
+    },
+    {
+      "check": "malformed bearer is 401",
+      "passed": true
+    },
+    {
+      "check": "unknown token is 401",
+      "passed": true
+    },
+    {
+      "check": "invalid JSON is 400",
+      "passed": true
+    },
+    {
+      "check": "invalid record is 400",
+      "passed": true
+    },
+    {
+      "check": "unsupported method is 405",
+      "passed": true
+    },
+    {
+      "check": "create token is 201",
+      "passed": true
+    },
+    {
+      "check": "read token",
+      "passed": true
+    },
+    {
+      "check": "created token appears in list",
+      "passed": true
+    },
+    {
+      "check": "update token",
+      "passed": true
+    },
+    {
+      "check": "valid token is 200",
+      "passed": true
+    },
+    {
+      "check": "identity and scope overwrite forged headers",
+      "passed": true
+    },
+    {
+      "check": "upstream Authorization is removed",
+      "passed": true
+    },
+    {
+      "check": "baseline has no revision marker",
+      "passed": true
+    },
+    {
+      "check": "code revision arrives without DP restart",
+      "passed": true
+    },
+    {
+      "check": "baseline rollback without DP restart",
+      "passed": true
+    },
+    {
+      "check": "DP restart restores streamed code",
+      "passed": true
+    },
+    {
+      "check": "authenticator Redis outage is 502",
+      "passed": true
+    },
+    {
+      "check": "token Redis outage is 502",
+      "passed": true
+    },
+    {
+      "check": "Redis recovers with stored token",
+      "passed": true
+    },
+    {
+      "check": "delete token is 204",
+      "passed": true
+    },
+    {
+      "check": "deleted record is 404",
+      "passed": true
+    },
+    {
+      "check": "deleted token is 401",
+      "passed": true
+    }
+  ],
+  "versions": {
+    "gateway": "Kong Enterprise 3.16.0.4",
+    "deck": "1.70.1",
+    "terraform": "1.15.1",
+    "konnect_provider": "3.30.0"
+  },
+  "dp_evidence": {
+    "same_container_and_started_at_during_revision": true,
+    "same_container_and_started_at_during_rollback": true,
+    "same_container_after_restart": true,
+    "started_at_changed_on_restart": true,
+    "before_started_at": "2026-12-02T05:01:47.84832797Z",
+    "after_restart_started_at": "2026-12-02T05:03:26.647799252Z"
+  },
+  "post_test_data": {
+    "interrupted_synthetic_records_removed": 1,
+    "remaining_records": 0,
+    "empty_list_content_type": "application/json"
+  }
+}

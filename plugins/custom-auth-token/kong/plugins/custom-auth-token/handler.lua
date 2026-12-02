@@ -19,7 +19,6 @@
 
 local redis      = require "resty.redis"
 local cjson_safe = require "cjson.safe"
-local array_mt   = require("cjson").array_mt
 local uuid       = require("kong.tools.uuid").uuid
 
 local kong   = kong
@@ -107,7 +106,7 @@ local function list_records(red, conf)
     return nil, err
   end
 
-  local out = setmetatable({}, array_mt)            -- always encode as a JSON array
+  local out = {}
   for i = 1, #res, 2 do
     out[#out + 1] = { token = res[i], user_name = res[i + 1] }
   end
@@ -243,6 +242,11 @@ local function handle_get(red, conf, id)
   if err then
     return 500, { message = "storage error", error = tostring(err) }
   end
+  -- setmetatable is unavailable in the streamed-plugin sandbox. Keep the
+  -- empty collection's JSON array contract without a metatable.
+  if #list == 0 then
+    return 200, "[]"
+  end
   return 200, list
 end
 
@@ -363,7 +367,7 @@ function CustomAuthToken:access(conf)
   redis_close(red)
 
   kong.log.debug(fmt("custom-auth-token %s id=%s -> %s", method, tostring(id), status))
-  return kong.response.exit(status, body)
+  return kong.response.exit(status, body, { ["Content-Type"] = "application/json" })
 end
 
 return CustomAuthToken

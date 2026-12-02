@@ -5,11 +5,11 @@
 # override is needed. Enable them with KONG_PLUGINS.
 #
 # Build:
-#   docker build --build-arg KONG_IMAGE=kong/kong-gateway:3.14 -t kong-custom-auth:local .
+#   docker build --build-arg KONG_IMAGE=kong/kong-gateway:3.16.0.4 -t kong-custom-auth:local .
 # or via compose:
 #   docker compose build
 
-ARG KONG_IMAGE=kong/kong-gateway:3.14
+ARG KONG_IMAGE=kong/kong-gateway:3.16.0.4
 FROM ${KONG_IMAGE}
 
 # COPY runs as root regardless of the base image's runtime user.

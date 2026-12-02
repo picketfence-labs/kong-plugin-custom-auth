@@ -12,3 +12,11 @@ certs/*.pem
 *.swp
 .idea/
 .vscode/
+
+# Local tools, generated definitions, private snapshots and Terraform state
+.local/
+__pycache__/
+infra/terraform/.terraform/
+infra/terraform/*.tfstate*
+infra/terraform/*.tfplan
+infra/terraform/*.auto.tfvars.json

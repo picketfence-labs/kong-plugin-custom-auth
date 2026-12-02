@@ -1,0 +1,10 @@
+{
+  "_format_version": "3.0",
+  "services": [{
+    "name": "echo-service", "host": "echo", "port": 80, "protocol": "http", "path": "/anything",
+    "routes": [
+      {"name": "echo-route", "paths": ["/echo"], "protocols": ["http", "https"], "plugins": [{"name": "custom-auth-authenticator", "config": {"redis_host": "redis", "redis_password": "{vault://env/redis-password}", "key_prefix": "custom-auth-streaming"}}]},
+      {"name": "echo-token", "paths": ["/token"], "protocols": ["http", "https"], "plugins": [{"name": "custom-auth-token", "config": {"redis_host": "redis", "redis_password": "{vault://env/redis-password}", "key_prefix": "custom-auth-streaming"}}]}
+    ]
+  }]
+}
