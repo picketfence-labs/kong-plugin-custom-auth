@@ -1,278 +1,89 @@
-# kong-plugin-custom-auth
+# Custom認証プラグインのストリームインストール
 
-Redis をバックエンドに用いた Kong Gateway 向けのカスタム認証プラグイン群。
-Kong Gateway は **Kong Konnect をコントロールプレーン**とし、ローカルの
-Gateway は **データプレーン**として動作します。
-
-## プラグイン
+Konnectから標準Kong Gatewayイメージへ、二つのLuaプラグインを配信するデモです。
+Redisに合成トークンを保存し、作成・参照・更新・削除とBearer認証・識別情報／権限のヘッダー伝播を確認します。
 
 | プラグイン | 役割 |
 | --- | --- |
-| `custom-auth-token` | トークンを生成し Redis に登録する |
-| `custom-auth-authenticator` | リクエストのトークンを Redis で検索し、取得した ID / scope をヘッダに設定する |
+| custom-auth-token | `/token`でトークンを作成・参照・更新・削除 |
+| custom-auth-authenticator | `/echo`でBearerトークンを認証し、取得した識別情報・権限を上流へ伝播 |
 
-> プラグイン本体は後続フェーズで 1 つずつ設計・実装します。本フェーズでは
-> 全体構成と Konnect 接続の稼働確認までを行います。
+Gateway **3.16.0.4**、decK **1.70.1**、Terraform **1.15.1**とKonnectプロバイダー
+**3.30.0**で、2026-12-02に[26項目の実地検証](docs/TESTING.md)が成功しました。
+対象はローカルDP一台・一ワーカー。標準イメージにcustom-authのハンドラーが存在しないこと、
+コード更新と基準版への復元でDPを再起動していないこと、DP再起動後の復元を確認済みです。
+人間のコードレビュー・マージと利用者の最終受入は未実施です。
 
-## フォルダ構成
+## 最短の操作
 
-```
-kong-plugin-custom-auth/
-├── .env.example              # Konnect / Redis 接続設定のテンプレート
-├── .gitignore
-├── .dockerignore
-├── Dockerfile                # プラグインを同梱したカスタム Kong イメージ
-├── docker-compose.yml        # Kong Gateway (data plane) + Redis
-├── certs/                    # Konnect 発行のデータプレーン証明書 (gitignore)
-│   └── .gitkeep
-└── plugins/
-    ├── custom-auth-token/
-    │   └── kong/plugins/custom-auth-token/      # handler.lua / schema.lua
-    └── custom-auth-authenticator/
-        └── kong/plugins/custom-auth-authenticator/  # handler.lua / schema.lua
-```
+デモは次の2段階で、同じService・Routeに認証を追加する差を見せます。
 
-## カスタムイメージのビルド
+1. [deck/1-without-auth-plugin.yaml](deck/1-without-auth-plugin.yaml): 認証なし。`/echo`・`/token`とも上流へ転送します。
+2. [deck/2-with-auth-plugin.yaml](deck/2-with-auth-plugin.yaml): Lua配信定義とプラグインを追加。`/echo`を保護し、`/token`をトークン管理APIにします。
 
-データプレーンは、プラグインを同梱した **カスタム Kong イメージ**（[Dockerfile](Dockerfile)）を
-使います。プラグインの Lua ファイルを Kong 既定の Lua パス
-（`/usr/local/share/lua/5.1/kong/plugins/<name>`）へ COPY し、`KONG_PLUGINS` で有効化します。
+各段階のYAMLは同じCP全体の切替用です。2つを同時適用せず、[比較デモ手順](docs/INSTRUCTIONS.md#認証なしから認証ありへ切り替える)の順で使います。
+以下の最短操作は認証ありの第2段階です。配信定義は`deck/2-with-auth-plugin.yaml`にあります。
+`custom_plugins`にスキーマ・ハンドラーのLua全文、`services`にRoute・プラグインインスタンスの設定を保持します。
+Luaは`plugins/`で編集し、renderコマンドはYAMLの生成領域だけを更新します。
 
-```bash
-docker compose build                  # .env の KONG_IMAGE をベースにビルド
-# または単体で
-docker build --build-arg KONG_IMAGE=kong/kong-gateway:3.14 -t kong-custom-auth:local .
+先に[構築・再開・終了手順](docs/INSTRUCTIONS.md)で既存CPの採用、既存証明書、
+秘密値の供給、リポジトリ専用の固定版decKを準備します。以下はリポジトリ直下で実行します。
+
+```sh
+python3 scripts/demo.py render
 ```
 
-> ベースイメージ（`KONG_IMAGE`）はローカルに存在するか pull 可能なタグを指定してください。
-> ビルド後 `docker compose up -d` で起動します（初回や変更時は `--build` 推奨）。
-
-## Konnectとの接続
-
-### 1. Konnect でデータプレーンノードを登録
-
-Konnect 管理画面で以下を行います。
-
-1. **Gateway Manager** → 対象の Control Plane を選択
-2. **Data Plane Nodes** → **New Data Plane Node** → **Docker** を選択
-3. 表示された内容から次を控える / 保存する:
-   - Control Plane エンドポイント（`*.cp.konghq.com`）
-   - Telemetry エンドポイント（`*.tp.konghq.com`）
-   - 証明書（certificate）と秘密鍵（private key）
-
-### 2. 証明書を配置
-
-Konnect が発行した証明書・鍵を `certs/` に保存します（gitignore 済み）。
-
-```bash
-# 例: クリップボードや Konnect の表示内容を貼り付け
-$EDITOR certs/tls.crt   # -----BEGIN CERTIFICATE-----
-$EDITOR certs/tls.key   # -----BEGIN PRIVATE KEY-----
+```sh
+python3 scripts/demo.py deck validate
 ```
 
-### 3. `.env` を作成
-
-```bash
-cp .env.example .env
-$EDITOR .env   # KONNECT_CP_ENDPOINT / KONNECT_TP_ENDPOINT を設定
+```sh
+python3 scripts/demo.py deck diff
 ```
 
-`KONNECT_CP_ENDPOINT` / `KONNECT_TP_ENDPOINT` はホスト名のみ（スキーム・ポート不要）。
+専用CPと差分を確認してから適用します。共有CPへ全体同期しないでください。
 
-### 4. 起動
-
-```bash
-docker compose up -d --build   # カスタムイメージをビルドして起動
-docker compose ps
-docker compose logs -f kong
+```sh
+python3 scripts/demo.py deck sync
 ```
 
-### 5. 稼働確認
-
-ローカルのデータプレーンのヘルスチェック:
-
-```bash
-curl -s http://localhost:8100/status | jq .
+```sh
+docker compose up -d
 ```
 
-Konnect 管理画面の **Data Plane Nodes** に当該ノードが **Connected** として
-表示されれば接続成功です。
-
-### 6. プラグインの登録
-
-プラグインの定義、ならびに必要なServiceやRoute定義は```deck```フォルダ配下に準備しています。Konnectに対して適用する事によりゲートウェイに反映できます。
-
-サンプルコマンド
-```bash
-# Control Plane名：custom-auth
-# Konnect PATは環境変数$KONNECT_TOKENにて定義
-deck gateway sync deck/1-without-auth-plugin.yaml  --konnect-control-plane-name custom-auth --konnect-token $KONNECT_TOKEN
+```sh
+python3 scripts/verify.py --lifecycle
 ```
 
-[1-without-auth-plugin.yaml](/deck/1-without-auth-plugin.yaml) - カスタム認証以外のエンティティの登録
-[2-with-auth-plugin.yaml](/deck/2-with-auth-plugin.yaml) - カスタム認証を含んだすべての登録
+`--lifecycle`はコード配信、基準版への復元、当デモのDP/Redis停止・復帰を含みます。
+通常のCRUD/認証だけならこのフラグを外します。loopbackの入口は
+http://127.0.0.1:18000/token と http://127.0.0.1:18000/echo です。
+トークン管理APIはローカルデモ用で、外部公開向けの管理認証を備えていません。
 
-### 7. テスト
-以下のエンドポイントがローカル環境のKong Gatewayに設定されている。
+## 役割と文書
 
-- http://localhost:8000/echo - 接続先サービス（エコーサービス）
-- http://localhost:8000/token - トークン管理エンドポイント
-
-トークン管理エンドポイントにまずアクセスしトークンを取得。その後トークンをBearerトークンとしてヘッダーに設定した上でエコーサービスに接続。
-
-
-### 停止 / クリーンアップ
-
-```bash
-docker compose down            # 停止
-docker compose down -v         # Redis データも削除
-```
-
-## 接続トラブルシュート
-
-- `KONG_CLUSTER_CONTROL_PLANE`/`SERVER_NAME` のホスト名が一致しているか
-- `certs/tls.crt` / `certs/tls.key` が Konnect 発行のものか（期限切れでないか）
-- Konnect CP のバージョンと `KONG_IMAGE` のバージョンが整合しているか
-- `docker compose logs kong` に TLS / handshake エラーが出ていないか
-
----
-
-## custom-auth-token プラグイン
-
-ダミー Route にアタッチし、トークンを発行/管理する小さな CRUD API。
-プラグインがリクエストを終端し**直接レスポンス**します（upstream へはプロキシしない）。
-発行されたトークンは後続の `custom-auth-authenticator` でヘッダ認証に使います。
-
-ソース: [plugins/custom-auth-token/kong/plugins/custom-auth-token/](plugins/custom-auth-token/kong/plugins/custom-auth-token/)
-（`handler.lua` / `schema.lua`）
-
-### API
-
-ルート例 `/tokens` にアタッチした場合（パス末尾セグメントを `<token>` として解釈）:
-
-| Method | パス | 動作 | 成功時 |
-| --- | --- | --- | --- |
-| GET | `/tokens` | 全件の `{ token, user_name }` 一覧 | 200 |
-| GET | `/tokens/<token>` | 該当レコードの詳細 | 200 / 無は 404 |
-| POST | `/tokens` | 新規作成（`token` を UUID 生成） | 201 |
-| PUT | `/tokens` | 更新（`token` は body 指定、未存在は 404） | 200 |
-| DELETE | `/tokens/<token>` | 削除 | 204 |
-
-その他: 不正 JSON / バリデーション違反 = 400、未対応メソッド = 405、Redis 接続不可 = 502。
-
-### レコード属性
-
-| 属性 | 規則 | 例 |
-| --- | --- | --- |
-| `token` | UUID（POST 時に自動採番） | `71b5e5f5-…` |
-| `user_name` | スペース禁止（重複登録は許可） | `tyamada` |
-| `name` | スペース可 | `Taroh Yamada` |
-| `department` | スペース禁止 | `sales-tokyo` |
-| `scope` | 半角スペース区切りの権限 | `inquiry application cancel order` |
-
-### リクエスト例
-
-```bash
-# 作成（token は返り値で初めてクライアントに渡る）
-curl -s -X POST http://localhost:8000/tokens \
-  -H 'Content-Type: application/json' \
-  -d '{"user_name":"tyamada","name":"Taroh Yamada","department":"sales-tokyo","scope":"inquiry application cancel order"}'
-# -> 201 {"token":"71b5e5f5-...","user_name":"tyamada","name":"Taroh Yamada","department":"sales-tokyo","scope":"inquiry application cancel order"}
-
-curl -s http://localhost:8000/tokens                       # 一覧
-curl -s http://localhost:8000/tokens/<token>               # 詳細
-curl -s -X PUT http://localhost:8000/tokens -d '{"token":"<token>", ...}'   # 更新
-curl -s -X DELETE http://localhost:8000/tokens/<token>     # 削除
-```
-
-### Redis データ構造
-
-| キー | 型 | 内容 |
-| --- | --- | --- |
-| `<key_prefix>:token:<token>` | Hash | `user_name` / `name` / `department` / `scope` |
-| `<key_prefix>:index` | Hash | field=`token`, value=`user_name`（一覧用インデックス） |
-
-`key_prefix` は既定 `custom-auth`（plugin config で変更可）。一覧は `index` の `HGETALL` 1 回で取得します。
-
-### プラグイン設定（schema）
-
-| フィールド | 既定 | 説明 |
-| --- | --- | --- |
-| `redis_host` | `redis` | Redis ホスト（compose のサービス名） |
-| `redis_port` | `6379` | |
-| `redis_password` | （なし） | `{vault://...}` 参照可 |
-| `redis_database` | `0` | |
-| `redis_timeout` | `2000` | connect/send/read のタイムアウト(ms) |
-| `key_prefix` | `custom-auth` | Redis キーの接頭辞 |
-
-### Konnect での有効化手順
-
-1. **カスタムプラグインを Konnect CP に登録**
-   Gateway Manager → 対象 CP → **Plugins** → **Custom Plugins** → 
-   `schema.lua` をアップロード（名前 `custom-auth-token`）。
-2. **ダミー Service / Route を作成**（例: Route パス `/tokens`、`protocols` に `http,https`）。
-3. 作成した Route（または Service）に **custom-auth-token プラグインをアタッチ**し、
-   `redis_host` などを設定。
-4. データプレーンには本リポジトリの `docker-compose.yml` で既にコードがマウントされ、
-   `KONG_PLUGINS=bundled,custom-auth-token` で読み込み有効化済み。
-
----
-
-## custom-auth-authenticator プラグイン
-
-保護対象の Route にアタッチし、リクエストの **Bearer トークン**を Redis で照合する
-認証プラグイン。`custom-auth-token` が作成したレコードを参照します。
-
-ソース: [plugins/custom-auth-authenticator/kong/plugins/custom-auth-authenticator/](plugins/custom-auth-authenticator/kong/plugins/custom-auth-authenticator/)
-
-### 動作
-
-1. `Authorization: Bearer <token>` を取得（無い／`Bearer` 形式でない → **401**）。
-2. `<key_prefix>:token:<token>` を Redis で照会（レコード無し → **401**）。
-3. 成功時、レコードの各値を upstream ヘッダに設定し、リクエストをプロキシ。
-4. `hide_credentials`（既定 true）が有効なら `Authorization` ヘッダを削除して転送。
-
-401 応答には `WWW-Authenticate: Bearer realm="kong"` を付与。Redis 接続不可は 502。
-
-### 付与するヘッダ（既定）
-
-| レコード属性 | ヘッダ（config で変更可） |
+| 役割 | 編集正本・唯一の管理ツール |
 | --- | --- |
-| `user_name` | `X-Consumer-Username`（`header_username`） |
-| `name` | `X-Consumer-Name`（`header_name`） |
-| `department` | `X-Consumer-Department`（`header_department`） |
-| `scope` | `X-Consumer-Scope`（`header_scope`） |
+| Luaコード・スキーマ | 既存の`plugins/` |
+| 定義・プラグインインスタンス・Service・Route | `deck/2-with-auth-plugin.yaml` → decK。Lua変更時はrenderでcustom_pluginsだけ更新 |
+| Konnect CP | `infra/terraform/`、既存CPをインポートしてTerraform管理 |
+| ローカルDP・Redis・応答確認用サーバー | `docker-compose.yml`、Composeプロジェクト `kong-custom-auth-streaming` |
+| 証明書/秘密/生成物 | `certs/`、`.env`、`.local/`、Terraformの状態、Git管理外 |
 
-クライアントが同名ヘッダを送っても、認証成功時に**必ず上書き**するためスプーフィング不可。
+TerraformにGatewayエンティティを重複定義せず、UIでのスキーマ単独登録も並行しません。
+`deck/1-without-auth-plugin.yaml`は認証なし比較用、`deck/2-with-auth-plugin.yaml`は配信定義を含む認証あり状態です。
+カスタムイメージ用のビルド資材は撤去済みです。
+`certs/tls.crt`・`certs/tls.key`はDPからKonnectへの相互TLS接続に必要なので保持します。
+プラグインのローカルインストール用ファイルではありません。
 
-### プラグイン設定（schema）
+- [構築・操作・停止・初期化](docs/INSTRUCTIONS.md)
+- [検証結果と未確認範囲](docs/TESTING.md)
+- [API仕様](docs/API.md)
+- [要件・配置・管理責務](docs/design-brief.md)
+- [方式判断](docs/decisions/0001-streaming-ownership.md)
+- [失敗と対処](docs/troubleshooting-log.md)
 
-Redis 接続フィールド（`redis_host` / `redis_port` / `redis_password` / `redis_database` /
-`redis_timeout` / `key_prefix`）は `custom-auth-token` と同一。**`key_prefix` は両プラグインで
-揃える**こと。加えて:
-
-| フィールド | 既定 | 説明 |
-| --- | --- | --- |
-| `header_username` | `X-Consumer-Username` | user_name を載せるヘッダ |
-| `header_name` | `X-Consumer-Name` | name を載せるヘッダ |
-| `header_department` | `X-Consumer-Department` | department を載せるヘッダ |
-| `header_scope` | `X-Consumer-Scope` | scope を載せるヘッダ |
-| `hide_credentials` | `true` | 成功時に `Authorization` を upstream へ転送しない |
-
-### リクエスト例
-
-```bash
-# custom-auth-token で発行した token を使う
-curl -s http://localhost:8000/api/... -H "Authorization: Bearer <token>"
-# 成功: upstream は X-Consumer-Username/Name/Department/Scope を受け取る
-# 失敗: 401 {"message":"invalid token"}
-```
-
-### Konnect での有効化手順
-
-1. `custom-auth-token` と同様に **カスタムプラグインを CP に登録**（名前
-   `custom-auth-authenticator`）。
-2. 保護したい **Service / Route に custom-auth-authenticator をアタッチ**し、
-   `key_prefix` を `custom-auth-token` 側と揃える。
-3. データプレーンは `docker-compose.yml` で
-   `KONG_PLUGINS=bundled,custom-auth-token,custom-auth-authenticator` として読込済み。
+当デモだけの停止は`docker compose stop`、再開は`docker compose up -d`です。
+volume上のデータやリモートのエンティティの除去は手順を先に確認してください。採用した既存CPには
+Terraformの`prevent_destroy`を設定しています。新規クラウド資源・一般公開・本番適合は
+このデモの実証範囲に含めません。

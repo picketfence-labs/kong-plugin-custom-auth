@@ -1,14 +1,22 @@
-# Environment / secrets
+# 環境変数・秘密値
 .env
 
-# Konnect data plane certificates (issued per data plane node)
+# Konnect DPの証明書（ノードごとに発行）
 certs/*.crt
 certs/*.key
 certs/*.pem
 !certs/.gitkeep
 
-# Editor / OS
+# エディター・OSの一時ファイル
 .DS_Store
 *.swp
 .idea/
 .vscode/
+
+# ローカルツール・生成定義・非公開スナップショット・Terraformの状態
+.local/
+__pycache__/
+infra/terraform/.terraform/
+infra/terraform/*.tfstate*
+infra/terraform/*.tfplan
+infra/terraform/*.auto.tfvars.json

@@ -1,25 +1,26 @@
 _format_version: "3.0"
 _konnect:
   control_plane_name: custom-auth
+
+# デモ第1段階。認証を付けず、両Routeを同じローカルechoへ転送する。
+# 第2段階では2-with-auth-plugin.yamlへ切り替える。2ファイルを同時適用しない。
+custom_plugins: []
 services:
-- host: httpbin.konghq.com
-  name: echo-service
-  path: /anything
-  port: 443
-  protocol: https
-  routes:
-  - name: echo-route
-    paths:
-    - /echo
-    protocols:
-    - http
-  - name: echo-token
-    paths:
-    - /token
-    plugins:
-    - config:
-        redis_password: redis
-      enabled: true
-      name: custom-auth-token
-    protocols:
-    - http
+  - name: echo-service
+    host: echo
+    port: 80
+    protocol: http
+    path: /anything
+    routes:
+      - name: echo-route
+        paths:
+          - /echo
+        protocols:
+          - http
+          - https
+      - name: echo-token
+        paths:
+          - /token
+        protocols:
+          - http
+          - https
